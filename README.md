@@ -105,6 +105,9 @@ Backend settings come from environment variables (or `backend/.env` locally):
 | `ENVIRONMENT` | No | `production` (default) or `development` |
 | `PUBLIC_URL` | No | The site's address for canonical links and the sitemap (default `https://remoteradar.net`) |
 | `LOG_LEVEL` | No | Default `INFO` |
+| `UPSTREAM_TIMEOUT_SECONDS` | No | How long to wait on each outside provider before giving up (default 10) |
+| `RATE_LIMITS_ENABLED` | No | Per-visitor rate limits (default `true`). The daily provider caps above apply either way |
+| `FRONTEND_DIST` | No | Built frontend folder the API serves (default `frontend/build`). If it's missing, only the API is served |
 | `WEB_CONCURRENCY` | No | Gunicorn worker count (default 2) |
 | `FORWARDED_ALLOW_IPS` | No | Proxies whose forwarded headers Gunicorn trusts (default `*`). Rate limits pick the visitor's address themselves and don't depend on it |
 
