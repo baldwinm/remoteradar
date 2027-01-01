@@ -13,6 +13,7 @@ def make_settings(**overrides) -> Settings:
         "rapidapi_key": "test-rapidapi",
         "redis_url": None,
         "stats_db_path": None,
+        "cache_db_path": None,
         "frontend_dist": "/nonexistent",
         "rate_limits_enabled": True,
     }

@@ -8,9 +8,12 @@ never mutate a cached object by accident.
 import asyncio
 import json
 import logging
+import sqlite3
 import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
+from contextlib import closing
+from pathlib import Path
 from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
@@ -120,10 +123,114 @@ class RedisCache:
         await self._redis.aclose()
 
 
-def create_cache(redis_url: str | None) -> Cache:
+# Only provider results are written to disk. Search text ("search:...") stays in memory, because
+# the privacy page says we don't keep what people type into search, and counters (rate limits,
+# per-minute usage) never leave memory because they are keyed by a visitor's hashed address.
+PERSISTED_PREFIXES = (
+    "city:",
+    "booking-dest:",
+    "places:",
+    "stays:",
+    "weather:",
+    "climate:",
+    "score:",
+    "holidays:",
+    "rates:",
+)
+
+
+class DiskBackedCache:
+    """Memory in front of a SQLite file on the persistent disk.
+
+    Without Redis, every gunicorn worker kept its own cache and every deploy emptied it, so the
+    same city was paid for again after each deploy and once per worker. Provider results now also
+    go to a SQLite file that all workers share and that survives restarts. Memory is still checked
+    first, so a warm entry costs no disk read. Any SQLite failure is a cache miss, never an error.
+    """
+
+    def __init__(self, path: Path, memory: MemoryCache | None = None):
+        self._path = path
+        self._memory = memory or MemoryCache()
+        self._last_prune = 0.0
+        with closing(self._connect()) as db, db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, expires_at REAL NOT NULL,"
+                " value TEXT NOT NULL)"
+            )
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self._path, timeout=5)
+        db.execute("PRAGMA busy_timeout=5000")
+        return db
+
+    @staticmethod
+    def _persisted(key: str) -> bool:
+        return key.startswith(PERSISTED_PREFIXES)
+
+    async def get(self, key: str) -> Any | None:
+        value = await self._memory.get(key)
+        if value is not None or not self._persisted(key):
+            return value
+        try:
+            row = await asyncio.to_thread(self._read, key)
+        except sqlite3.Error as exc:
+            logger.warning("Cache file read failed: %s", exc)
+            return None
+        if row is None:
+            return None
+        expires_at, payload = row
+        value = json.loads(payload)
+        # Keep it in memory for the rest of its life, so the next request skips the disk.
+        await self._memory.set(key, value, max(1, int(expires_at - time.time())))
+        return value
+
+    async def set(self, key: str, value: Any, ttl: int) -> None:
+        await self._memory.set(key, value, ttl)
+        if not self._persisted(key):
+            return
+        try:
+            await asyncio.to_thread(self._write, key, json.dumps(value), time.time() + ttl)
+        except sqlite3.Error as exc:
+            logger.warning("Cache file write failed: %s", exc)
+
+    async def incr(self, key: str, ttl: int) -> int:
+        return await self._memory.incr(key, ttl)
+
+    def sweep(self) -> None:
+        self._memory.sweep()
+
+    async def close(self) -> None:
+        await self._memory.close()
+
+    def _read(self, key: str) -> tuple[float, str] | None:
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT expires_at, value FROM cache WHERE key = ? AND expires_at > ?", (key, time.time())
+            ).fetchone()
+        return None if row is None else (float(row[0]), str(row[1]))
+
+    def _write(self, key: str, payload: str, expires_at: float) -> None:
+        now = time.time()
+        with closing(self._connect()) as db, db:
+            db.execute("INSERT OR REPLACE INTO cache VALUES (?, ?, ?)", (key, expires_at, payload))
+            # Drop expired rows now and then, so the file doesn't grow without end.
+            if now - self._last_prune > 3600:
+                self._last_prune = now
+                db.execute("DELETE FROM cache WHERE expires_at <= ?", (now,))
+
+
+def create_cache(redis_url: str | None, db_path: Path | None = None) -> Cache:
     if redis_url:
         logger.info("Using Redis for caching and rate limits")
         return RedisCache(redis_url)
+    if db_path and db_path.parent.is_dir():
+        try:
+            cache = DiskBackedCache(db_path)
+            logger.info("Caching provider results in %s; rate limits stay in memory", db_path)
+            return cache
+        except sqlite3.Error as exc:
+            logger.warning("Can't open %s for caching (%s); using memory", db_path, exc)
     logger.info("REDIS_URL not set; using per-process memory for caching and rate limits")
     return MemoryCache()
 

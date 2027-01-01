@@ -1,13 +1,15 @@
 """Security headers, request logging, and serving the built frontend from the same origin."""
 
 import logging
+import mimetypes
+import stat
 import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .seo import city_page_html, sitemap_xml
@@ -190,11 +192,54 @@ def mount_frontend(app: FastAPI, dist: Path, public_url: str) -> bool:
     return True
 
 
+IMMUTABLE = "public, max-age=31536000, immutable"
+# The frontend build writes these next to each JS and CSS file (see frontend/vite.config.ts).
+PRECOMPRESSED = (("br", ".br"), ("gzip", ".gz"))
+
+
 class ImmutableStaticFiles(StaticFiles):
-    """Vite puts a content hash in every asset filename, so they can be cached forever."""
+    """Vite puts a content hash in every asset filename, so they can be cached forever.
+
+    When the build left a .br or .gz copy of a file and the browser accepts that encoding, the
+    copy is sent as is, so the server doesn't compress the same file again on every request.
+    """
 
     async def get_response(self, path: str, scope: Scope) -> Response:
+        encoded = self._precompressed(path, scope)
+        if encoded is not None:
+            return encoded
         response = await super().get_response(path, scope)
         if response.status_code == 200:
-            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            response.headers["Cache-Control"] = IMMUTABLE
         return response
+
+    def _precompressed(self, path: str, scope: Scope) -> Response | None:
+        if scope["method"] not in ("GET", "HEAD") or not path.endswith((".js", ".css")):
+            return None
+        accepted = _accepted_encodings(Headers(scope=scope).get("accept-encoding", ""))
+        for encoding, suffix in PRECOMPRESSED:
+            if encoding not in accepted:
+                continue
+            full_path, stat_result = self.lookup_path(path + suffix)
+            if stat_result and stat.S_ISREG(stat_result.st_mode):
+                return FileResponse(
+                    full_path,
+                    stat_result=stat_result,
+                    media_type=mimetypes.guess_type(path)[0],
+                    headers={
+                        "Content-Encoding": encoding,
+                        "Vary": "Accept-Encoding",
+                        "Cache-Control": IMMUTABLE,
+                    },
+                )
+        return None
+
+
+def _accepted_encodings(header: str) -> set[str]:
+    accepted = set()
+    for part in header.split(","):
+        name, _, params = part.partition(";")
+        if params.strip().replace(" ", "") in {"q=0", "q=0.0", "q=0.00", "q=0.000"}:
+            continue
+        accepted.add(name.strip().lower())
+    return accepted
