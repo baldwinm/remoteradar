@@ -1,13 +1,15 @@
 """Cross-cutting behaviour: rate limits, caching backends, headers, static frontend."""
 
 import asyncio
+import gzip
+import sqlite3
 
 import fakeredis
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.cache import KEY_PREFIX, CachedLoader, MemoryCache, RedisCache
+from app.cache import KEY_PREFIX, CachedLoader, DiskBackedCache, MemoryCache, RedisCache, create_cache
 from app.main import create_app
 from app.services.geocoding import OPENCAGE_URL
 from app.web import CONTENT_SECURITY_POLICY
@@ -148,6 +150,55 @@ def test_redis_outage_degrades_to_miss():
     asyncio.run(scenario())
 
 
+def test_disk_cache_is_shared_and_survives_restart(tmp_path):
+    path = tmp_path / "cache.db"
+
+    async def scenario():
+        worker_a = DiskBackedCache(path)
+        worker_b = DiskBackedCache(path)  # a second worker, or the app after a deploy
+        await worker_a.set("places:v2:lisbon--pt", {"places": [1]}, ttl=60)
+        assert await worker_b.get("places:v2:lisbon--pt") == {"places": [1]}
+        await worker_a.set("stays:old", 1, ttl=-1)
+        assert await worker_b.get("stays:old") is None  # expired on disk too
+
+    asyncio.run(scenario())
+
+
+def test_disk_cache_keeps_search_text_and_counters_in_memory(tmp_path):
+    path = tmp_path / "cache.db"
+
+    async def scenario():
+        cache = DiskBackedCache(path)
+        await cache.set("search:someone typed this", [1], ttl=60)
+        assert await cache.get("search:someone typed this") == [1]
+        assert await cache.incr("rl:search:abc:1", 60) == 1
+        assert await DiskBackedCache(path).get("search:someone typed this") is None
+
+    asyncio.run(scenario())
+    with sqlite3.connect(path) as db:
+        assert [key for (key,) in db.execute("SELECT key FROM cache")] == []
+
+
+def test_disk_cache_failures_are_misses(tmp_path):
+    path = tmp_path / "cache.db"
+
+    async def scenario():
+        cache = DiskBackedCache(path)
+        path.unlink()
+        (tmp_path / "cache.db-wal").unlink(missing_ok=True)
+        path.mkdir()  # the file is gone and can't be recreated
+        await cache.set("city:x", {"a": 1}, ttl=60)  # does not raise
+        assert await cache.get("city:x") == {"a": 1}  # still served from memory
+        assert await cache.get("city:y") is None
+
+    asyncio.run(scenario())
+
+
+def test_create_cache_uses_memory_without_a_disk(tmp_path):
+    assert isinstance(create_cache(None, tmp_path / "missing" / "cache.db"), MemoryCache)
+    assert isinstance(create_cache(None, tmp_path / "cache.db"), DiskBackedCache)
+
+
 def test_loader_coalesces_concurrent_misses():
     calls = 0
 
@@ -184,6 +235,32 @@ def test_loader_does_not_cache_failures():
         assert await loader.get_or_load("k", 60, flaky) == "ok"
 
     asyncio.run(scenario())
+
+
+def test_serves_precompressed_assets(built_frontend, mock_upstream):
+    source = "console.log('hi');" * 200
+    assets = built_frontend / "assets"
+    (assets / "big-abc.js").write_text(source)
+    (assets / "big-abc.js.br").write_bytes(b"pretend brotli")
+    (assets / "big-abc.js.gz").write_bytes(gzip.compress(source.encode()))
+
+    with TestClient(create_app(make_settings(frontend_dist=built_frontend))) as client:
+        with client.stream("GET", "/assets/big-abc.js", headers={"Accept-Encoding": "gzip, br"}) as br:
+            br_body = b"".join(br.iter_raw())
+        gz = client.get("/assets/big-abc.js", headers={"Accept-Encoding": "gzip, br;q=0"})
+        plain = client.get("/assets/big-abc.js", headers={"Accept-Encoding": "identity"})
+        no_copy = client.get("/assets/index-abc123.js", headers={"Accept-Encoding": "br"})
+
+    assert br.headers["content-encoding"] == "br"
+    assert br.headers["content-type"].startswith("text/javascript")
+    assert br.headers["vary"] == "Accept-Encoding"
+    assert br.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert br_body == b"pretend brotli"  # sent as is, not compressed again
+    assert gz.headers["content-encoding"] == "gzip"
+    assert gz.text == source  # httpx decodes gzip
+    assert "content-encoding" not in plain.headers
+    assert plain.text == source
+    assert no_copy.text == "console.log('hi')"
 
 
 def test_city_pages_get_their_own_meta_tags(tmp_path, mock_upstream):

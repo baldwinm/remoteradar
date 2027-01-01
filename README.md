@@ -25,8 +25,11 @@ browser ──► FastAPI (backend/) ──► OpenCage, Google Places (New), Op
   caches every upstream response, rate-limits each visitor (by a hash of their IP, never the IP itself),
   caps the total daily calls to the paid providers, and serves the built frontend. One service, one origin,
   one deploy.
-- **Redis** (optional) shares the cache and rate-limit counters across workers and restarts. Without
-  `REDIS_URL` the app falls back to an in-memory cache per worker.
+- **Cache file**: without Redis, provider results (places, hotels, geocoding, weather) are kept in
+  memory and in a SQLite file on the persistent disk (`data/cache.db`), so every worker shares them
+  and a deploy doesn't empty them. Search text and rate-limit counters stay in memory only.
+- **Redis** (optional) shares the cache and rate-limit counters across workers and restarts. With
+  `REDIS_URL` set, the cache file isn't used.
 
 The frontend and backend are separate codebases with their own tooling, but they deploy together as
 one service.
@@ -96,6 +99,7 @@ Backend settings come from environment variables (or `backend/.env` locally):
 | `GOOGLE_API_KEY` | Yes | Needs **Places API (New)** enabled in Google Cloud |
 | `RAPIDAPI_KEY` | Yes | RapidAPI key subscribed to the apidojo Booking API (`AIRBNB_API_KEY` is still accepted) |
 | `REDIS_URL` | No | Shared cache and rate limits; in-memory fallback without it |
+| `CACHE_DB_PATH` | No | SQLite file for cached provider results (default `data/cache.db` at the repo root; memory only if that folder is missing; unused when `REDIS_URL` is set) |
 | `STATS_DB_PATH` | No | SQLite file for popular-city totals and provider usage counts (default `data/popular.db` at the repo root; memory if that folder is missing) |
 | `GOOGLE_PLACES_DAILY_LIMIT` | No | Site-wide cap on Google Places calls per UTC day (default 1000; `0` = no cap). A new city page costs 3, and a gym, park or laundry lookup 1 more |
 | `OPENCAGE_DAILY_LIMIT` | No | Site-wide cap on geocoder calls per UTC day (default 2500, OpenCage's free-tier limit) |

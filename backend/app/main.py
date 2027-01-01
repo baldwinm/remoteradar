@@ -44,7 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        cache = create_cache(settings.redis_url)
+        cache = create_cache(settings.redis_url, settings.cache_db_path)
         http = create_http_client(settings.upstream_timeout_seconds)
         popular = create_popular_store(settings.stats_db_path)
         usage = UsageMeter(cache, usage_caps(settings), settings.stats_db_path)

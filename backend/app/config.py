@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # SQLite file for popular-city totals. The default folder is where the Render persistent
     # disk is mounted (/opt/render/project/src/data); if the folder is missing, totals stay in memory.
     stats_db_path: Path | None = BACKEND_DIR.parent / "data" / "popular.db"
+    # SQLite file that keeps provider results (places, hotels, geocoding, weather) across deploys
+    # and shares them between workers. Same rule: memory only if the folder is missing. Ignored
+    # when REDIS_URL is set.
+    cache_db_path: Path | None = BACKEND_DIR.parent / "data" / "cache.db"
 
     # Comma-separated list of extra origins allowed to call the API from a browser.
     # Not needed when the frontend is served from the same origin as the API.
