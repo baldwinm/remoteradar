@@ -51,23 +51,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-}
-
 .muted {
   color: var(--muted);
-}
-
-.vh {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 
 .wrap {
@@ -167,10 +152,6 @@
 
 .btn-glass[aria-pressed='true'] .ic {
   fill: currentColor;
-}
-
-.btn-block {
-  width: 100%;
 }
 
 /* The one solid button on the city sky, in the sky's own ink. */
@@ -1544,71 +1525,6 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-}
-
-.map-pop {
-  position: absolute;
-  z-index: 3;
-  width: 268px;
-  padding: 14px 16px 16px;
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line), var(--shadow-3);
-  transform: translate(-50%, calc(-100% - 20px));
-  animation: pop-in 0.22s var(--ease);
-}
-
-.map-pop::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -6px;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
-  background: var(--surface);
-  transform: rotate(45deg);
-  box-shadow: 1px 1px 0 var(--line);
-}
-
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, calc(-100% - 12px));
-  }
-}
-
-.map-pop h4 {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.map-pop p {
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.map-pop .acts {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
-}
-
-.map-pop .btn {
-  height: 32px;
-  padding: 0 10px;
-  font-size: 13px;
-  border-radius: 9px;
-}
-
-.map-pop .x {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 28px;
-  height: 28px;
 }
 
 /* ---------- Ratings and small facts ---------- */

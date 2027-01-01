@@ -178,20 +178,6 @@
     white-space: nowrap;
   }
 
-  /* Score: the breakdown takes the full width, the scale and the note sit side by side under it */
-  .is-desk .score-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .is-desk .score-grid > .stack {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .is-desk .score-grid > .stack > .card:last-child {
-    display: grid;
-    align-content: center;
-  }
-
   /* Internet and money side by side, holidays across the full width */
   .is-desk .trio {
     grid-template-columns: repeat(2, minmax(0, 1fr));
