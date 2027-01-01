@@ -634,14 +634,6 @@
 }
 
 /* Score breakdown */
-
-.score-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: 24px;
-  align-items: start;
-}
-
 .stack {
   display: grid;
   gap: 24px;
@@ -662,61 +654,6 @@
   font-size: 15px;
   font-weight: 500;
   letter-spacing: 0;
-}
-
-.contrib-bar {
-  display: flex;
-  gap: 3px;
-  height: 16px;
-}
-
-.contrib-seg {
-  position: relative;
-  flex: var(--w) 1 0;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--tier-soft);
-}
-
-.contrib-seg:first-child {
-  border-radius: 8px 4px 4px 8px;
-}
-
-.contrib-seg:last-child {
-  border-radius: 4px 8px 8px 4px;
-}
-
-.contrib-seg > i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(var(--v) * 1%);
-  background: var(--tier);
-  transition: width 1s var(--ease) 0.25s;
-}
-
-.pre .contrib-seg > i {
-  width: 0;
-}
-
-.contrib-keys {
-  display: flex;
-  gap: 3px;
-  margin-top: 10px;
-}
-
-.contrib-keys span {
-  flex: var(--w) 1 0;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-.contrib-keys b {
-  display: block;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 500;
 }
 
 .factors {
@@ -747,39 +684,9 @@
   color: var(--ink-2);
 }
 
-.factor-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.factor-why {
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .factor .bar {
   height: 8px;
   border-radius: 4px;
-}
-
-.factor-num {
-  color: var(--tier);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.scale-wrap {
-  position: relative;
-  padding-top: 40px;
 }
 
 .scale {
@@ -800,60 +707,6 @@
 
 .scale span:last-child {
   border-radius: 0 5px 5px 0;
-}
-
-.scale-mark {
-  position: absolute;
-  top: 0;
-  left: var(--at);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transform: translateX(-50%);
-}
-
-.scale-mark b {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.scale-mark i {
-  width: 2px;
-  height: 22px;
-  background: var(--accent);
-}
-
-.scale-ticks {
-  position: relative;
-  height: 18px;
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.scale-ticks span {
-  position: absolute;
-  left: var(--at);
-  transform: translateX(-50%);
-}
-
-.scale-ticks span:first-child {
-  transform: none;
-}
-
-.scale-ticks span:last-child {
-  transform: translateX(-100%);
 }
 
 .legend {
@@ -886,44 +739,7 @@
   color: var(--ink);
 }
 
-.aside-note {
-  display: flex;
-  gap: 14px;
-}
-
-.aside-note p {
-  color: var(--ink-2);
-  font-size: 14px;
-}
-
-.aside-note p b {
-  color: var(--ink);
-}
-
 /* Work hours */
-
-.ovl-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.ovl-big {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-
-.ovl-sub {
-  margin-top: 4px;
-  color: var(--ink-2);
-  font-size: 15px;
-}
-
 .zone-btn {
   display: inline-flex;
   align-items: center;
@@ -2215,18 +2031,6 @@ button.scorecard {
   grid-row: 2;
 }
 
-.is-phone .factor-why {
-  grid-column: 1 / -1;
-}
-
-.is-phone .contrib-keys b {
-  font-size: 12px;
-}
-
-.is-phone .contrib-keys span {
-  font-size: 11px;
-}
-
 .is-phone .stack {
   gap: 12px;
 }
@@ -2248,10 +2052,6 @@ button.scorecard {
 .is-phone .ovl-band {
   top: 18px;
   bottom: -8px;
-}
-
-.is-phone .ovl-big {
-  font-size: 20px;
 }
 
 .is-phone .ovl-axis span:nth-child(even) {
@@ -2721,10 +2521,6 @@ button.scorecard {
   margin-top: 14px;
 }
 
-.pop-anchor {
-  position: relative;
-}
-
 /* ---------- Live page pieces: loading, empty and error states, the live map ---------- */
 
 .sec-skel .card-b {
@@ -2814,10 +2610,6 @@ button.scorecard {
   line-height: 1.5;
 }
 
-.contrib-tier {
-  font-weight: 700;
-}
-
 .days-b {
   padding-top: 8px;
 }
@@ -2905,12 +2697,6 @@ button.scorecard {
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.5;
-}
-
-.how-btn {
-  justify-content: center;
-  width: 100%;
-  margin-top: 16px;
 }
 
 .sheet-body .how-list dd {

@@ -34,29 +34,6 @@
   gap: 10px 20px;
 }
 
-/* Map popup: arrow follows the pin when the card is nudged inside the map, and it can open below a pin. */
-.map-pop::after {
-  margin-left: calc(-6px + var(--ax, 0px));
-}
-
-.map-pop.below {
-  transform: translate(-50%, 22px);
-  animation-name: pop-in-below;
-}
-
-.map-pop.below::after {
-  top: -6px;
-  bottom: auto;
-  box-shadow: -1px -1px 0 var(--line);
-}
-
-@keyframes pop-in-below {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 14px);
-  }
-}
-
 /* Popover and sheet footers */
 .pop-foot {
   display: flex;
@@ -198,7 +175,6 @@
   font-weight: 700;
   pointer-events: auto;
 }
-
 
 /* Site frame */
 .skip-link {
